@@ -1,6 +1,6 @@
 # Insta-Post-or-general-image-Song-Recommender
 
-> **📥 Download Trained Model:** [Click here to download the trained ResNet50 model](YOUR_GOOGLE_DRIVE_LINK_HERE)  
+> **📥 Download Trained Model:** [Click here to download the trained ResNet50 model]([YOUR_GOOGLE_DRIVE_LINK_HERE](https://drive.google.com/file/d/1lXP6Pbvfa8l1XnFNk7IEq-WwTqAEDfet/view?usp=sharing))  
 > Extract and place the `.pth` files in the `checkpoints/` folder before running the notebook.
 
 ---
