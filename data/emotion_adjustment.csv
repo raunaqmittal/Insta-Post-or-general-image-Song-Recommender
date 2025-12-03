@@ -1,0 +1,8 @@
+emotion,d_valence,d_energy,d_danceability,d_acousticness,d_instrumentalness,d_speechiness
+Happy,0.20,0.10,0.08,0.00,0.00,0.00
+Sad,-0.25,-0.15,-0.05,0.12,0.00,0.00
+Angry,-0.15,0.25,0.05,0.00,0.00,0.05
+Fear,-0.20,-0.05,-0.05,0.05,0.00,0.02
+Surprise,0.10,0.07,0.04,0.00,0.00,0.00
+Disgust,-0.18,-0.10,-0.05,0.02,0.00,0.03
+Neutral,0.00,0.00,0.00,0.00,0.00,0.00

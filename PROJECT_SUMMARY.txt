@@ -1,0 +1,180 @@
+IMAGE-BASED SONG RECOMMENDER PROJECT SUMMARY
+===========================================
+
+1. HIGH-LEVEL GOAL
+------------------
+Build a functional ML pipeline that recommends songs based on an input image, selected language (English/Hindi/Punjabi), and user region (soft preference). Optionally adapt recommendations using a user-supplied public Spotify playlist. Output: Top 10 songs (or two sets of 5 when dual moods apply).
+
+2. CORE USER INPUTS
+-------------------
+- Image file (JPEG/PNG)
+- Preferred language: one of {English, Hindi, Punjabi}
+- Region/Country (soft preference, boosts matching songs)
+- Optional Spotify public playlist URL
+
+3. END-TO-END PIPELINE STAGES
+-----------------------------
+A. Scene Classification
+   - Use pretrained Places365 (e.g., ResNet18) as-is initially.
+   - Predict top scene categories (<=5) with probabilities.
+
+B. Human Presence Detection
+   - Free, local models preferred (no paid API).
+   - Recommendation: YOLOv8n/YOLOv11n tiny (person class) or MediaPipe Face Detection.
+   - Output: boolean person_present + bounding boxes (optional).
+
+C. Emotion Recognition (if human present)
+   - Emotion set: {Happy, Sad, Angry, Fear, Surprise, Disgust, Neutral}.
+   - Initial approach: use pretrained model (DeepFace/fer library) then optionally fine-tune later.
+   - Multiple faces: average probabilities or choose dominant (largest box).
+
+D. Mood Vector Construction (6 Spotify-style dimensions)
+   - Dimensions: Valence, Energy, Danceability, Acousticness, Instrumentalness, Speechiness.
+   - Scene → Base Mood: manual mapping table (365 scenes → base 6D vector + optional tags).
+   - Emotion → Adjustment: additive deltas per emotion (clamped to [0,1]).
+   - Composite Logic:
+     * If no person: mood = scene mood.
+     * If person: mood = scene mood + emotion deltas.
+     * Divergence check: if scene vs composite differ strongly (e.g., valence delta >0.30 or cosine distance >0.25) produce dual mood result (Scene-only and Composite-adjusted).
+     * Example: Beach (bright) + Sad face => two mood branches.
+
+E. Song Metadata Layer
+   - Build local dataset (CSV) of tracks in three languages for last ~15–20 years.
+   - Fields: track_id, name, artist, album, release_year, language, genres, region_popularity, valence, energy, danceability, acousticness, instrumentalness, speechiness, popularity, duration_ms, explicit_flag.
+   - Load into pandas for filtering/scoring.
+   - Region/country acts as a soft boosting factor (no hard exclusion).
+
+F. Optional Playlist Personalization
+   - Fetch playlist tracks + audio features via Spotify API (when credentials available).
+   - Filter playlist to tracks with mood similar to image-derived mood (distance threshold).
+   - If sufficient similar tracks (>=10): compute user profile centroid (average 6D features) + genre distribution.
+   - Blend final mood: FinalMood = α*ImageMood + (1-α)*UserCentroid (α ~0.6 default; adjust by playlist size).
+   - Apply genre boosts based on user genre frequencies.
+   - If insufficient similar tracks: fall back to ImageMood only.
+
+G. Candidate Generation & Ranking
+   - Filter by language.
+   - Apply region popularity boost.
+   - Compute mood distance (weighted Euclidean or cosine).
+   - Base score components: mood_relevance, popularity_norm, region_boost, genre_alignment.
+   - Diversify via MMR (λ*relevance - (1-λ)*redundancy) to reduce artist/genre duplicates.
+   - Output:
+     * Single mood: Top 10 songs.
+     * Dual mood: Two groups of 5 songs (Scene-Based vs Composite).
+   - Provide explanation metadata (chosen mood vector(s), reasons, divergence flags).
+
+4. DATA & MAPPING ARTIFACTS TO CREATE
+-------------------------------------
+A. scene_mood_mapping.csv
+   Columns: scene_label, valence, energy, danceability, acousticness, instrumentalness, speechiness, tags(optional)
+   Strategy: cluster scenes (e.g., water, mountain, urban, indoor-social, night) then assign prototype vectors.
+
+B. emotion_adjustment.csv
+   Columns: emotion, d_valence, d_energy, d_danceability, d_acousticness, d_instrumentalness, d_speechiness
+   Example deltas (tunable):
+     Happy: +0.20 +0.10 +0.08 +0.00 +0.00 +0.00
+     Sad: -0.25 -0.15 -0.05 +0.12 +0.00 +0.00
+     Angry: -0.15 +0.25 +0.05 +0.00 +0.00 +0.05
+     Neutral: 0.00 across all
+     Fear: -0.20 -0.05 -0.05 +0.05 +0.00 +0.02
+     Surprise: +0.10 +0.07 +0.04 +0.00 +0.00 +0.00
+     Disgust: -0.18 -0.10 -0.05 +0.02 +0.00 +0.03
+
+C. songs_metadata.csv
+   Columns as listed under E.
+
+D. genre_mapping.json (optional)
+   Map raw Spotify genres → curated bins (bollywood, punjabi-pop, indie, edm, acoustic, hiphop, sufi, etc.).
+
+5. REPO FILES TO RETAIN FROM PLACES365 PACKAGE
+---------------------------------------------
+Keep:
+- run_placesCNN_basic.py (model loading reference)
+- run_placesCNN_unified.py (attributes, indoor/outdoor info)
+- wideresnet.py (architecture definition)
+- categories_places365.txt
+- IO_places365.txt
+- labels_sunattribute.txt
+- train_placesCNN.py (future fine-tune placeholder)
+
+Ignore for current scope:
+- Docker directory (unless future deployment)
+- Caffe prototxts / conversion scripts not needed for Python inference
+- CAM heavy demo unless explanations require heatmaps
+
+6. KEY ASSUMPTIONS (TO DATE)
+---------------------------
+1. Emotion classes fixed: {Happy, Sad, Angry, Fear, Surprise, Disgust, Neutral}.
+2. Manual full mapping of 365 scenes will be incremental; initial subset or heuristics acceptable.
+3. Person detection: prefer YOLO tiny variant (local inference) over paid APIs.
+4. Playlist personalization only influences similar mood/genre tracks; no cross-genre forcing.
+5. Region is a soft preference (boost score only).
+6. Dual-mood threshold: valence delta >0.30 OR cosine distance >0.25 triggers split output.
+7. Places365 model used as-is initially (fine-tuning deferred).
+8. Explanation data accompanies recommendations.
+
+7. PERSONALIZATION DETAILS
+--------------------------
+- Similarity filter threshold examples:
+  * Valence |Δ| < 0.25
+  * Energy |Δ| < 0.30
+  * Composite distance (weighted) < 0.35
+- User centroid computed on filtered subset only.
+- Adaptive α:
+  * If filtered count <25 → α=0.70
+  * Else α=0.55
+- Genre boosts: score *= (1 + γ * genre_freq[g]) with γ ~0.3 initial.
+
+8. SCORING FORMULA (INITIAL IDEA)
+---------------------------------
+Define components:
+- mood_relevance = 1 - weighted_distance(track_features, target_mood)
+- popularity_norm = popularity / 100
+- region_boost = 0.15 if track popular in region else 0.00
+- genre_alignment = genre_weight (from user or scene tags)
+Score = w1*mood_relevance + w2*popularity_norm + w3*region_boost + w4*genre_alignment
+Initial weights: w1=0.5, w2=0.2, w3=0.15, w4=0.15 (tunable).
+Apply diversification post-scoring.
+
+9. HARDWARE & PERFORMANCE NOTES
+-------------------------------
+- GPU: RTX 3050 Ti 4GB suitable for ResNet18 inference + YOLO tiny + emotion model.
+- Batch size small (1 image); latency dominated by model loads.
+- Caching: keep model objects persistent across calls.
+
+10. NOTEBOOK STRUCTURE (SINGLE LARGE)
+------------------------------------
+Sections Outline:
+ 1. Intro & Config
+ 2. Imports & Environment Check
+ 3. Load Places365 Model
+ 4. Scene Prediction Utilities
+ 5. Person Detection Module
+ 6. Emotion Recognition Module
+ 7. Load Mapping Tables (scene, emotion)
+ 8. Mood Vector Composition
+ 9. Spotify API Placeholder / Credential Setup
+10. Song Metadata Loader & Cleaning
+11. Playlist Personalization Engine
+12. Recommendation Scoring & Diversification
+13. Dual-Mood Logic
+14. End-to-End recommend_from_image() Function
+15. Demo Examples
+16. TODO / Future Work
+
+11. FUTURE IMPROVEMENTS (OPTIONAL ROADMAP)
+-----------------------------------------
+- CLIP embeddings for semantic scene-to-genre inference.
+- Semi-automated scene→mood mapping using clustering on attribute vectors.
+- Feedback loop for user skips/likes.
+- Fine-tune emotion model on in-domain images.
+- Add caching layer / SQLite migration.
+- Generate CAM heatmaps for transparency.
+
+12. NEXT IMMEDIATE TASKS (ON APPROVAL)
+-------------------------------------
+- Scaffold notebook with section headers and placeholder cells.
+- Create empty CSV templates for: songs_metadata.csv, scene_mood_mapping.csv, emotion_adjustment.csv.
+- Implement base loader + inference wrappers (Places365, YOLO, emotion model placeholder).
+
+END OF SUMMARY

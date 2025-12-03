@@ -1,0 +1,53 @@
+name: song-recommender
+channels:
+  - pytorch
+  - nvidia
+  - conda-forge
+  - defaults
+dependencies:
+  # Core Python
+  - python=3.10
+
+  # Deep Learning (PyTorch with CUDA for RTX 3050 Ti)
+  # Using simpler specification without explicit CUDA version constraints
+  - pytorch
+  - torchvision
+  - torchaudio
+  - pytorch-cuda=11.8
+
+  # Computer Vision
+  - opencv
+  - pillow
+
+  # Scientific Computing
+  - numpy
+  - scipy
+  - pandas
+  - scikit-learn
+
+  # Jupyter
+  - jupyter
+  - ipykernel
+  - ipywidgets
+  - matplotlib
+  - seaborn
+
+  # Utilities
+  - requests
+  - tqdm
+
+  # Pip-only packages (installed after conda env creation)
+  - pip
+  - pip:
+      # YOLOv8 for person detection
+      - ultralytics>=8.0.0
+
+      # Emotion recognition
+      - fer>=22.5.0
+      - deepface>=0.0.79
+
+      # Spotify API
+      - spotipy>=2.23.0
+
+      # MediaPipe (alternative for face detection)
+      - mediapipe>=0.10.0
