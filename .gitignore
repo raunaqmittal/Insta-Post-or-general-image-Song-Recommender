@@ -3,9 +3,8 @@
 /data/custom_scenes_deleted_scenes/
 /data/manual tests/
 
-# Checkpoints folder - keep folder structure but ignore all files
-/checkpoints/*
-!/checkpoints/.gitkeep
+# Checkpoints folder - keep folder and small files, ignore large model weights
+/checkpoints/*.pth
 
 # Python
 __pycache__/
