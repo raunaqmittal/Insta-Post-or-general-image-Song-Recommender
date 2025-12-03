@@ -2,7 +2,10 @@
 /data/custom_scenes/
 /data/custom_scenes_deleted_scenes/
 /data/manual tests/
-/checkpoints/
+
+# Checkpoints folder - keep folder structure but ignore all files
+/checkpoints/*
+!/checkpoints/.gitkeep
 
 # Python
 __pycache__/
